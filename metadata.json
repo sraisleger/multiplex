@@ -1,0 +1,8 @@
+{
+  "name": "Multiplex",
+  "description": "Create parallel albums from your Google Drive audio and seamlessly transition between different genre\u0027s, styles, and sonic environments with synchronized playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

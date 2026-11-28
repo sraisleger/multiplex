@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'sraisleger@gmail.com';
+    }
+
+    function isValidAlbum(data, userId, albumId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'title', 'artist', 'year', 'genre',
+          'isLocked', 'styles', 'tracks', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'title', 'artist', 'year', 'genre',
+          'isLocked', 'lockedAt', 'styles', 'tracks', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == albumId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120
+        && data.year is string && data.year.size() >= 1 && data.year.size() <= 16
+        && data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 120
+        && data.isLocked is bool
+        && (!('lockedAt' in data) || (data.lockedAt is string && data.lockedAt.size() <= 64))
+        && data.styles is map
+        && data.styles.keys().size() >= 1
+        && data.styles.keys().hasOnly(['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v7', 'v8', 'v9'])
+        && data.tracks is list
+        && data.tracks.size() >= 1
+        && data.tracks.size() <= 100
+        && data.tracks[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/albums/{albumId} {
+      allow get: if isValidId(userId) && isValidId(albumId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (
+        (request.auth.uid == userId && resource.data.ownerId == request.auth.uid) || isAdmin()
+      );
+
+      allow create: if isEmailVerified()
+        && isOwner(userId)
+        && isValidId(albumId)
+        && isValidAlbum(incoming(), userId, albumId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!incoming().isLocked || 'lockedAt' in incoming());
+
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidId(albumId)
+        && isValidAlbum(incoming(), userId, albumId)
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && existing().ownerId == request.auth.uid
+            && existing().isLocked == false
+            && incoming().ownerId == existing().ownerId
+            && incoming().id == existing().id
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              (!incoming().isLocked && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'artist', 'year', 'genre', 'styles', 'tracks', 'updatedAt'
+              ]))
+              ||
+              (incoming().isLocked == true && 'lockedAt' in incoming() && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'artist', 'year', 'genre', 'styles', 'tracks', 'isLocked', 'lockedAt', 'updatedAt'
+              ]))
+            )
+          )
+        );
+
+      allow delete: if isEmailVerified()
+        && isValidId(userId)
+        && isValidId(albumId)
+        && (isAdmin() || (isOwner(userId) && existing().ownerId == request.auth.uid && existing().isLocked == false));
+    }
+  }
+}

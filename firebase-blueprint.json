@@ -1,0 +1,88 @@
+{
+  "entities": {
+    "MultiplexAlbum": {
+      "title": "MultiplexAlbum",
+      "description": "A synchronized multi-variation album configuration owned by a user, supporting up to 9 parallel variations per track and terminal lock state.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "year": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "When true, the album is finalized as a read-only player and cannot be modified."
+        },
+        "lockedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "styles": {
+          "type": "object",
+          "description": "Map of global variation slot definitions (v1 through v9)."
+        },
+        "tracks": {
+          "type": "array",
+          "description": "Ordered list of album tracks with per-track active variation keys, stem metadata, artwork, and sync offsets."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "title",
+        "artist",
+        "year",
+        "genre",
+        "isLocked",
+        "styles",
+        "tracks",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/albums/{albumId}": {
+      "schema": {
+        "$ref": "#/entities/MultiplexAlbum"
+      },
+      "description": "Stores each user's persisted Multiplex album configurations, variation mappings, Drive file references, and finalized lock state."
+    }
+  }
+}
